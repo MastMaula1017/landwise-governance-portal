@@ -50,35 +50,10 @@ class Command(BaseCommand):
                 'state_region': 'Karnataka',
                 'bio': 'State representative focused on policy implementation, land survey modernization, and tenancy rights.'
             },
-            {
-                'username': 'student',
-                'email': 'student@jnu.ac.in',
-                'password': 'student123',
-                'first_name': 'Pooja',
-                'last_name': 'Sharma',
-                'is_staff': False,
-                'is_superuser': False,
-                'role': Profile.ROLE_STUDENT,
-                'institution': 'School of Development Studies, JNU',
-                'designation': 'M.Phil / Doctoral Research Scholar',
-                'state_region': 'New Delhi',
-                'bio': 'Conducting comparative research on agricultural distress and water tenancy rights.'
-            },
-            {
-                'username': 'citizen',
-                'email': 'citizen@public.org',
-                'password': 'citizen123',
-                'first_name': 'Vikram',
-                'last_name': 'Choudhary',
-                'is_staff': False,
-                'is_superuser': False,
-                'role': Profile.ROLE_PUBLIC,
-                'institution': 'Krishi Vikas Citizen Forum',
-                'designation': 'Community Advocate',
-                'state_region': 'Rajasthan',
-                'bio': 'Independent public observer interested in transparent land record access and village common lands.'
-            },
         ]
+
+        # Remove deprecated student/citizen demo accounts if present
+        User.objects.filter(username__in=['student', 'citizen']).delete()
 
         for u in users_data:
             user, created = User.objects.get_or_create(username=u['username'])

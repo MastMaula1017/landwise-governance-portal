@@ -7,6 +7,7 @@ from django.utils.decorators import method_decorator
 
 from .forms import UserRegistrationForm, UserLoginForm, UserProfileUpdateForm
 from .models import Profile
+from django.contrib.auth.models import User
 from repository.models import Document
 from collaboration.models import Comment
 
@@ -90,12 +91,14 @@ class DashboardView(TemplateView):
 
         # Role-Aware Metrics & Feeds
         if profile and profile.is_platform_admin:
+            researchers_count = Profile.objects.filter(role=Profile.ROLE_RESEARCHER).count()
+            approved_count = Document.objects.filter(status=Document.STATUS_APPROVED).count()
             context['role_title'] = "Platform Administration & Governance Oversight"
             context['metrics'] = [
-                {'label': 'Pending Document Approvals', 'value': str(pending_count), 'icon': 'shield-check', 'change': 'Action required'},
-                {'label': 'Total Registered Scholars', 'value': '3,248', 'icon': 'mortarboard', 'change': '+42 this week'},
-                {'label': 'National Repository Assets', 'value': str(Document.objects.count() + 12480), 'icon': 'file-earmark-ruled', 'change': 'Across 5 domains'},
-                {'label': 'Active Review Queue', 'value': str(pending_count), 'icon': 'chat-dots', 'change': 'Pending review'},
+                {'label': 'Pending Document Approvals', 'value': str(pending_count), 'icon': 'shield-check', 'change': 'Action required' if pending_count else 'Queue clear'},
+                {'label': 'Registered Researchers', 'value': str(researchers_count), 'icon': 'mortarboard', 'change': 'Active scholars'},
+                {'label': 'Approved Repository Papers', 'value': str(approved_count), 'icon': 'file-earmark-ruled', 'change': 'Published assets'},
+                {'label': 'Total Platform Users', 'value': str(User.objects.count()), 'icon': 'chat-dots', 'change': 'All accounts'},
             ]
             context['table_title'] = "National Document Approvals Queue"
             context['table_documents'] = Document.objects.filter(status=Document.STATUS_PENDING).order_by('-created_at')[:8]
@@ -150,28 +153,16 @@ class DashboardView(TemplateView):
                 context['table_title'] = "Approved State Policy Briefs & Research"
                 context['table_documents'] = approved_qs.order_by('-created_at')[:8]
 
-        elif profile and profile.is_student:
-            context['role_title'] = "Academic Research & Study Portal"
-            context['metrics'] = [
-                {'label': 'Saved Favourites', 'value': str(user.favourites.count()), 'icon': 'bookmark-star', 'change': 'Personal reading list'},
-                {'label': 'Read Documents', 'value': '29', 'icon': 'book', 'change': 'Last read yesterday'},
-                {'label': 'Downloaded Reports', 'value': '18', 'icon': 'download', 'change': 'Offline available'},
-                {'label': 'Open Research Topics', 'value': '24', 'icon': 'layers', 'change': 'Explore domains'},
-            ]
-            context['table_title'] = "My Bookmarked Research & Study Notes"
-            fav_docs = [f.document for f in user.favourites.select_related('document')[:8]]
-            context['table_documents'] = fav_docs or Document.objects.filter(status=Document.STATUS_APPROVED)[:6]
-
         else:
-            context['role_title'] = "Public Citizen & Open Access Portal"
+            context['role_title'] = "Researcher Workspace & Submissions Console"
             context['metrics'] = [
-                {'label': 'Approved Public Papers', 'value': '12,480+', 'icon': 'file-earmark-ruled', 'change': 'Open access'},
-                {'label': 'Saved Reading List', 'value': str(user.favourites.count()), 'icon': 'bookmark', 'change': 'Recent'},
-                {'label': 'State Governance Reports', 'value': '64', 'icon': 'geo-alt', 'change': 'Regional updates'},
-                {'label': 'Community Discussions', 'value': '84', 'icon': 'chat', 'change': 'Public forums'},
+                {'label': 'My Published Papers', 'value': str(my_approved), 'icon': 'journal-check', 'change': 'Peer-reviewed'},
+                {'label': 'In Review / Pending', 'value': str(my_pending), 'icon': 'hourglass-split', 'change': 'Pending official review'},
+                {'label': 'Total Paper Downloads', 'value': f"{total_downloads:,}", 'icon': 'download', 'change': 'Verified downloads'},
+                {'label': 'Total Submissions', 'value': str(my_docs.count()), 'icon': 'quote', 'change': 'Research output'},
             ]
-            context['table_title'] = "Curated Open-Access Documents"
-            context['table_documents'] = Document.objects.filter(status=Document.STATUS_APPROVED).order_by('-views')[:8]
+            context['table_title'] = "My Research Papers & Submissions"
+            context['table_documents'] = my_docs[:8]
 
         return context
 

@@ -4,6 +4,7 @@ from django.shortcuts import render
 from django.views.generic import TemplateView, View
 from django.http import JsonResponse, HttpResponse
 from django.db.models import Count, Sum
+from django.db.models.functions import TruncMonth
 from repository.models import Document, Category, DocumentActivityLog
 from django.contrib.auth.models import User
 
@@ -14,83 +15,99 @@ class AnalyticsDashboardView(TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
 
-        # 1. High Level National Evidence Metrics
+        # 1. Live National Evidence Metrics
         approved_docs = Document.objects.filter(status=Document.STATUS_APPROVED)
         total_docs = approved_docs.count()
         total_views = approved_docs.aggregate(total=Sum('views'))['total'] or 0
         total_downloads = approved_docs.aggregate(total=Sum('downloads'))['total'] or 0
         total_users = User.objects.count()
-        
+        active_regions = approved_docs.exclude(geography_region='').values('geography_region').distinct().count()
+
         context['kpis'] = {
-            'total_documents': total_docs + 12480 if total_docs <= 8 else total_docs,
+            'total_documents': total_docs,
             'indexed_in_db': total_docs,
-            'total_views': total_views + 84200,
-            'total_downloads': total_downloads + 29400,
-            'registered_scholars': total_users + 3200,
-            'active_states': 28,
+            'total_views': total_views,
+            'total_downloads': total_downloads,
+            'registered_scholars': total_users,
+            'active_states': active_regions,
         }
 
         # 2. Domain Distribution Data for Chart 1 (Doughnut)
-        category_stats = Category.objects.annotate(
-            doc_count=Count('documents', filter=Document.objects.filter(status=Document.STATUS_APPROVED).filter_by_parent() if hasattr(Document.objects, 'filter_by_parent') else None)
-        )
-        
-        # Calculate real counts or seeded values
         domain_labels = []
         domain_counts = []
-        domain_colors = ['#1B3A2F', '#1F6B4A', '#388E3C', '#C4A574', '#5C6B62']
-        
-        for idx, cat in enumerate(Category.objects.all()):
-            count = approved_docs.filter(category=cat).count()
-            # Scale count for realistic national feel
-            display_count = count * 400 + 1800 if count > 0 else 1200
+        domain_colors = ['#1B3A2F', '#1F6B4A', '#388E3C', '#C4A574', '#5C6B62', '#8C6F3B']
+
+        for cat in Category.objects.all():
             domain_labels.append(cat.name)
-            domain_counts.append(display_count)
+            domain_counts.append(approved_docs.filter(category=cat).count())
 
         context['domain_chart_json'] = json.dumps({
-            'labels': domain_labels or ['Agricultural Policy', 'Land Reforms', 'Land Ownership', 'Environmental Policy', 'Rural Development'],
-            'data': domain_counts or [3420, 2890, 2140, 1980, 2050],
-            'colors': domain_colors,
+            'labels': domain_labels or ['No Categories'],
+            'data': domain_counts or [0],
+            'colors': domain_colors[:max(1, len(domain_labels))],
         })
 
         # 3. State & Regional Distribution for Chart 2 (Bar Chart)
-        state_labels = ['Maharashtra', 'Odisha', 'Karnataka', 'Rajasthan', 'Madhya Pradesh', 'New Delhi', 'Gujarat', 'Tamil Nadu']
-        state_counts = [2450, 1980, 1820, 1640, 1490, 1380, 1220, 1140]
+        region_rows = (
+            approved_docs.exclude(geography_region='')
+            .values('geography_region')
+            .annotate(total=Count('id'))
+            .order_by('-total')[:8]
+        )
+        state_labels = [r['geography_region'] for r in region_rows]
+        state_counts = [r['total'] for r in region_rows]
         context['state_chart_json'] = json.dumps({
-            'labels': state_labels,
-            'data': state_counts,
+            'labels': state_labels or ['No Regions Yet'],
+            'data': state_counts or [0],
         })
 
-        # 3b. Geospatial Research Hubs for Leaflet.js Cadastral Map
+        # 3b. Geospatial Research Hubs for Leaflet.js Cadastral Map (Live DB Counts)
+        geo_hubs_meta = [
+            ('New Delhi', 28.6139, 77.2090, 'National Cadastral Policy & Digital Titling', 'NITI Aayog / MoRD'),
+            ('Maharashtra', 19.7515, 75.7139, 'Agrarian Distress, Groundwater Tenancy & Bhoomi Digitization', 'Pune Land Registry Archive'),
+            ('Odisha', 20.9517, 85.0985, 'Forest Rights Act (FRA) & Community Forest Resource Titling', 'Bhubaneswar Tribal Research Institute'),
+            ('Karnataka', 15.3173, 75.7139, 'Bhoomi Real-Time RTC & Urban Encroachment Monitoring', 'Bengaluru Land Records Directorate'),
+            ('Rajasthan', 27.0238, 74.2179, 'Arid Commons, Pastoral Grazing Rights & Solar Park Land Acquisition', 'Jaipur Revenue Training Institute'),
+            ('Madhya Pradesh', 22.9734, 78.6569, 'SVAMITVA Drone Cadastral Mapping & Abadi Titling', 'Bhopal Land Survey Academy'),
+            ('Gujarat', 22.2587, 71.1924, 'Industrial Land Pooling, Town Planning Schemes & Coastal Commons', 'Gandhinagar Urban Development Dept'),
+            ('Tamil Nadu', 11.1271, 78.6569, 'Temple Lands Management, Wetland Protection & Irrigation Tenancy', 'Chennai Survey & Land Records'),
+            ('Kerala', 10.8505, 76.2711, 'Land Reform Legacies, Eco-sensitive Zone Titling & Wetland Conservation', 'Thiruvananthapuram Institute of Land Management'),
+            ('Assam', 26.2006, 92.9376, 'Customary Land Tenures, Sixth Schedule Councils & Tea Estate Leases', 'Guwahati Land Governance Centre'),
+        ]
         geo_hubs = [
-            {'state': 'New Delhi', 'lat': 28.6139, 'lng': 77.2090, 'count': 1380, 'focus': 'National Cadastral Policy & Digital Titling', 'hub': 'NITI Aayog / MoRD'},
-            {'state': 'Maharashtra', 'lat': 19.7515, 'lng': 75.7139, 'count': 2450, 'focus': 'Agrarian Distress, Groundwater Tenancy & Bhoomi Digitization', 'hub': 'Pune Land Registry Archive'},
-            {'state': 'Odisha', 'lat': 20.9517, 'lng': 85.0985, 'count': 1980, 'focus': 'Forest Rights Act (FRA) & Community Forest Resource Titling', 'hub': 'Bhubaneswar Tribal Research Institute'},
-            {'state': 'Karnataka', 'lat': 15.3173, 'lng': 75.7139, 'count': 1820, 'focus': 'Bhoomi Real-Time RTC & Urban Encroachment Monitoring', 'hub': 'Bengaluru Land Records Directorate'},
-            {'state': 'Rajasthan', 'lat': 27.0238, 'lng': 74.2179, 'count': 1640, 'focus': 'Arid Commons, Pastoral Grazing Rights & Solar Park Land Acquisition', 'hub': 'Jaipur Revenue Training Institute'},
-            {'state': 'Madhya Pradesh', 'lat': 22.9734, 'lng': 78.6569, 'count': 1490, 'focus': 'SVAMITVA Drone Cadastral Mapping & Abadi Titling', 'hub': 'Bhopal Land Survey Academy'},
-            {'state': 'Gujarat', 'lat': 22.2587, 'lng': 71.1924, 'count': 1220, 'focus': 'Industrial Land Pooling, Town Planning Schemes & Coastal Commons', 'hub': 'Gandhinagar Urban Development Dept'},
-            {'state': 'Tamil Nadu', 'lat': 11.1271, 'lng': 78.6569, 'count': 1140, 'focus': 'Temple Lands Management, Wetland Protection & Irrigation Tenancy', 'hub': 'Chennai Survey & Land Records'},
-            {'state': 'Kerala', 'lat': 10.8505, 'lng': 76.2711, 'count': 980, 'focus': 'Land Reform Legacies, Eco-sensitive Zone Titling & Wetland Conservation', 'hub': 'Thiruvananthapuram Institute of Land Management'},
-            {'state': 'Assam & North-East', 'lat': 26.2006, 'lng': 92.9376, 'count': 840, 'focus': 'Customary Land Tenures, Sixth Schedule Councils & Tea Estate Leases', 'hub': 'Guwahati Land Governance Centre'}
+            {
+                'state': state,
+                'lat': lat,
+                'lng': lng,
+                'count': approved_docs.filter(geography_region__icontains=state).count(),
+                'focus': focus,
+                'hub': hub,
+            }
+            for state, lat, lng, focus, hub in geo_hubs_meta
         ]
         context['geo_markers_json'] = json.dumps(geo_hubs)
 
         # 4. Ingestion / Publication Timeline for Chart 3 (Line Chart)
-        timeline_labels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-        timeline_data = [620, 740, 890, 950, 1100, 1250, 1380, 1490, 1620, 1780, 1940, 2150]
+        monthly_rows = (
+            approved_docs.annotate(month=TruncMonth('created_at'))
+            .values('month')
+            .annotate(total=Count('id'))
+            .order_by('month')
+        )
+        timeline_labels = [r['month'].strftime('%b %Y') for r in monthly_rows if r['month']]
+        timeline_data = [r['total'] for r in monthly_rows if r['month']]
         context['timeline_chart_json'] = json.dumps({
-            'labels': timeline_labels,
-            'data': timeline_data,
+            'labels': timeline_labels or ['Current'],
+            'data': timeline_data or [total_docs],
         })
 
         # 5. Top 5 Most Downloaded Papers for Chart 4 (Horizontal Bar)
-        top_docs = approved_docs.order_by('-downloads')[:5]
-        top_doc_titles = [d.title[:38] + '...' for d in top_docs]
+        top_docs = approved_docs.order_by('-downloads', '-views')[:5]
+        top_doc_titles = [d.title[:38] + ('...' if len(d.title) > 38 else '') for d in top_docs]
         top_doc_downloads = [d.downloads for d in top_docs]
         context['top_docs_chart_json'] = json.dumps({
-            'labels': top_doc_titles or ['Digital Cadastral Drone Surveys', 'FRA Decadal Assessment', 'Groundwater Tenancy Distress', 'SVAMITVA Abadi Mapping', 'Village Commons Encroachment'],
-            'data': top_doc_downloads or [1420, 2140, 980, 890, 740],
+            'labels': top_doc_titles or ['No Documents Yet'],
+            'data': top_doc_downloads or [0],
         })
 
         context['top_documents_table'] = top_docs

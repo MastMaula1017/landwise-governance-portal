@@ -1,6 +1,8 @@
 from django.shortcuts import render
 from django.views.generic import TemplateView
 from django.urls import reverse
+from django.contrib.auth.models import User
+from accounts.models import Profile
 from repository.models import Document, Category
 
 
@@ -10,14 +12,14 @@ class LandingPageView(TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         
-        # Platform Impact Statistics
-        approved_count = Document.objects.filter(status=Document.STATUS_APPROVED).count()
+        # Live Platform Impact Statistics from DB
+        approved_qs = Document.objects.filter(status=Document.STATUS_APPROVED)
         context['stats'] = {
-            'documents': '12,480+' if approved_count <= 6 else f"{approved_count + 12480:,}+",
-            'users': '8,900+',
-            'researchers': '3,200+',
-            'categories': '24+',
-            'states_covered': '28',
+            'documents': f"{approved_qs.count():,}",
+            'users': f"{User.objects.count():,}",
+            'researchers': f"{Profile.objects.filter(role=Profile.ROLE_RESEARCHER).count():,}",
+            'categories': f"{Category.objects.count():,}",
+            'states_covered': f"{approved_qs.exclude(geography_region='').values('geography_region').distinct().count():,}",
         }
 
         # The Three Core Pillars
@@ -51,44 +53,25 @@ class LandingPageView(TemplateView):
             },
         ]
 
-        # Explore Research by Theme
-        context['themes'] = [
-            {
-                'title': 'Agricultural Policy',
-                'slug': 'agricultural-policy',
-                'icon': 'bi-tree',
-                'image': 'images/themes/agricultural-policy.jpg',
-                'doc_count': '3,420 Papers',
-            },
-            {
-                'title': 'Land Reforms',
-                'slug': 'land-reforms',
-                'icon': 'bi-bank',
-                'image': 'images/themes/land-reforms.jpg',
-                'doc_count': '2,890 Papers',
-            },
-            {
-                'title': 'Land Ownership',
-                'slug': 'land-ownership',
-                'icon': 'bi-grid-3x3',
-                'image': 'images/themes/land-ownership.jpg',
-                'doc_count': '2,140 Papers',
-            },
-            {
-                'title': 'Environmental Policy',
-                'slug': 'environmental-policy',
-                'icon': 'bi-cloud-sun',
-                'image': 'images/themes/environmental-policy.jpg',
-                'doc_count': '1,980 Papers',
-            },
-            {
-                'title': 'Rural Development',
-                'slug': 'rural-development',
-                'icon': 'bi-house-heart',
-                'image': 'images/themes/rural-development.jpg',
-                'doc_count': '2,050 Papers',
-            },
-        ]
+        # Explore Research by Theme (Live DB Counts)
+        theme_images = {
+            'agricultural-policy': ('bi-tree', 'images/themes/agricultural-policy.jpg'),
+            'land-reforms': ('bi-bank', 'images/themes/land-reforms.jpg'),
+            'land-ownership': ('bi-grid-3x3', 'images/themes/land-ownership.jpg'),
+            'environmental-policy': ('bi-cloud-sun', 'images/themes/environmental-policy.jpg'),
+            'rural-development': ('bi-house-heart', 'images/themes/rural-development.jpg'),
+        }
+        themes = []
+        for cat in Category.objects.all()[:5]:
+            icon, img = theme_images.get(cat.slug, ('bi-folder', 'images/themes/land-ownership.jpg'))
+            themes.append({
+                'title': cat.name,
+                'slug': cat.slug,
+                'icon': icon,
+                'image': img,
+                'doc_count': f"{cat.approved_documents_count} Papers",
+            })
+        context['themes'] = themes
 
         # Featured Research Papers from Database
         featured_db = Document.objects.filter(status=Document.STATUS_APPROVED).order_by('-views')[:3]

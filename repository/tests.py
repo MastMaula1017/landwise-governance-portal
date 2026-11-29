@@ -95,9 +95,9 @@ class RepositoryWorkflowAndPermissionsTests(TestCase):
         self.researcher.profile.role = Profile.ROLE_RESEARCHER
         self.researcher.profile.save()
 
-        self.student = User.objects.create_user(username="stu", password="pw")
-        self.student.profile.role = Profile.ROLE_STUDENT
-        self.student.profile.save()
+        self.researcher2 = User.objects.create_user(username="res2", password="pw")
+        self.researcher2.profile.role = Profile.ROLE_RESEARCHER
+        self.researcher2.profile.save()
 
         self.official = User.objects.create_user(username="off", password="pw")
         self.official.profile.role = Profile.ROLE_OFFICIAL
@@ -165,8 +165,8 @@ class RepositoryWorkflowAndPermissionsTests(TestCase):
         self.assertEqual(del_resp.status_code, 302)
         self.assertFalse(Document.objects.filter(pk=self.pending_doc.pk).exists())
 
-    def test_student_cannot_access_admin_approvals_or_categories(self):
-        self.client.force_login(self.student)
+    def test_researcher_cannot_access_admin_approvals_or_categories(self):
+        self.client.force_login(self.researcher2)
         resp_app = self.client.get(reverse("repository:admin_approvals"))
         resp_cat = self.client.get(reverse("repository:admin_categories"))
         self.assertEqual(resp_app.status_code, 302)

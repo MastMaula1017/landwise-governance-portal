@@ -262,11 +262,9 @@
             {% elif profile.is_researcher %}
               You are authorized to submit academic papers, extract keywords from uploaded PDFs, and collaborate on peer discussions.
             {% elif profile.is_government_official %}
-              You have access to confidential policy directives, state-level cadastral reports, and legislative review feeds.
-            {% elif profile.is_student %}
-              You can explore all peer-reviewed research papers, download open access materials, and save favourite study collections.
+              You have access to confidential policy directives, state-level cadastral reports, and official approval queues.
             {% else %}
-              You have public access to all peer-reviewed approved research papers and open governance data.
+              You are authorized to submit academic papers, extract keywords from uploaded PDFs/DOCX, and collaborate on peer discussions.
             {% endif %}
           </p>
         </div>

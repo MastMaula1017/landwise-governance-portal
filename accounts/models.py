@@ -8,19 +8,15 @@ class Profile(models.Model):
     ROLE_ADMIN = 'admin'
     ROLE_RESEARCHER = 'researcher'
     ROLE_OFFICIAL = 'official'
-    ROLE_STUDENT = 'student'
-    ROLE_PUBLIC = 'public'
 
     ROLE_CHOICES = [
         (ROLE_ADMIN, 'Platform Administrator'),
         (ROLE_RESEARCHER, 'Research Scholar / Academician'),
         (ROLE_OFFICIAL, 'Government Official / Policymaker'),
-        (ROLE_STUDENT, 'Student / University Scholar'),
-        (ROLE_PUBLIC, 'Public User / Citizen'),
     ]
 
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
-    role = models.CharField(max_length=20, choices=ROLE_CHOICES, default=ROLE_PUBLIC)
+    role = models.CharField(max_length=20, choices=ROLE_CHOICES, default=ROLE_RESEARCHER)
     institution = models.CharField(max_length=255, blank=True, help_text="University, Ministry, Department or Organization")
     designation = models.CharField(max_length=150, blank=True, help_text="Job title or academic position")
     state_region = models.CharField(max_length=100, blank=True, help_text="State / Union Territory")
@@ -46,14 +42,6 @@ class Profile(models.Model):
         return self.role == self.ROLE_OFFICIAL
 
     @property
-    def is_student(self):
-        return self.role == self.ROLE_STUDENT
-
-    @property
-    def is_public_user(self):
-        return self.role == self.ROLE_PUBLIC
-
-    @property
     def can_upload_documents(self):
         return self.role in [self.ROLE_ADMIN, self.ROLE_RESEARCHER]
 
@@ -71,10 +59,8 @@ class Profile(models.Model):
             self.ROLE_ADMIN: 'badge-role-admin',
             self.ROLE_RESEARCHER: 'badge-role-researcher',
             self.ROLE_OFFICIAL: 'badge-role-official',
-            self.ROLE_STUDENT: 'badge-role-student',
-            self.ROLE_PUBLIC: 'badge-role-public',
         }
-        return mapping.get(self.role, 'badge-role-public')
+        return mapping.get(self.role, 'badge-role-researcher')
 
 
 @receiver(post_save, sender=User)

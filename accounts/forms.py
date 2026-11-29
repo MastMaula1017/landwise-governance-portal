@@ -73,7 +73,7 @@ class UserRegistrationForm(forms.ModelForm):
         if commit:
             user.save()
             profile = user.profile
-            profile.role = self.cleaned_data.get('role', Profile.ROLE_PUBLIC)
+            profile.role = self.cleaned_data.get('role', Profile.ROLE_RESEARCHER)
             profile.institution = self.cleaned_data.get('institution', '')
             profile.designation = self.cleaned_data.get('designation', '')
             profile.state_region = self.cleaned_data.get('state_region', '')

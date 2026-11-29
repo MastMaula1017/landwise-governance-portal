@@ -13,8 +13,9 @@ class CollaborationTests(TestCase):
         self.client = Client()
         self.author = User.objects.create_user(username="res1", password="pw")
         Profile.objects.filter(user=self.author).update(role=Profile.ROLE_RESEARCHER)
-        self.reader = User.objects.create_user(username="stu1", password="pw")
-        Profile.objects.filter(user=self.reader).update(role=Profile.ROLE_STUDENT)
+        self.reader = User.objects.create_user(username="off1", password="pw")
+        self.reader.profile.role = Profile.ROLE_OFFICIAL
+        self.reader.profile.save()
 
         self.cat = Category.objects.create(name="Rural Development")
         self.doc = Document.objects.create(
