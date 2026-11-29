@@ -4,7 +4,7 @@ from django.core.management.base import BaseCommand
 from django.contrib.auth.models import User
 from django.core.files.base import ContentFile
 from pypdf import PdfWriter
-from repository.models import Category, Tag, Document
+from repository.models import Category, Tag, Document, DocumentActivityLog
 
 
 class Command(BaseCommand):
@@ -68,8 +68,8 @@ class Command(BaseCommand):
                 'tags': ['Cadastral Survey', 'Digital Titling', 'GIS & Spatial Mapping', 'SVAMITVA'],
                 'status': Document.STATUS_APPROVED,
                 'is_featured': True,
-                'views': 4890,
-                'downloads': 1420,
+                'views': 0,
+                'downloads': 0,
                 'uploader': researcher_user,
                 'pages': 24,
             },
@@ -85,8 +85,8 @@ class Command(BaseCommand):
                 'tags': ['Smallholder Tenancy', 'Groundwater Rights', 'Common Property Resources'],
                 'status': Document.STATUS_APPROVED,
                 'is_featured': True,
-                'views': 3650,
-                'downloads': 980,
+                'views': 0,
+                'downloads': 0,
                 'uploader': researcher_user,
                 'pages': 32,
             },
@@ -102,8 +102,8 @@ class Command(BaseCommand):
                 'tags': ['Forest Rights Act', 'Gram Sabha', 'Women Land Rights'],
                 'status': Document.STATUS_APPROVED,
                 'is_featured': True,
-                'views': 6720,
-                'downloads': 2140,
+                'views': 0,
+                'downloads': 0,
                 'uploader': admin_user,
                 'pages': 18,
             },
@@ -119,8 +119,8 @@ class Command(BaseCommand):
                 'tags': ['SVAMITVA', 'Cadastral Survey', 'Mutation Reforms'],
                 'status': Document.STATUS_APPROVED,
                 'is_featured': False,
-                'views': 2180,
-                'downloads': 890,
+                'views': 0,
+                'downloads': 0,
                 'uploader': official_user,
                 'pages': 12,
             },
@@ -136,8 +136,8 @@ class Command(BaseCommand):
                 'tags': ['Common Property Resources', 'Gram Sabha'],
                 'status': Document.STATUS_APPROVED,
                 'is_featured': False,
-                'views': 1940,
-                'downloads': 740,
+                'views': 0,
+                'downloads': 0,
                 'uploader': researcher_user,
                 'pages': 16,
             },
@@ -153,8 +153,8 @@ class Command(BaseCommand):
                 'tags': ['Land Ceiling', 'Smallholder Tenancy', 'Women Land Rights'],
                 'status': Document.STATUS_APPROVED,
                 'is_featured': False,
-                'views': 1560,
-                'downloads': 610,
+                'views': 0,
+                'downloads': 0,
                 'uploader': researcher_user,
                 'pages': 28,
             },
@@ -171,7 +171,7 @@ class Command(BaseCommand):
                 'tags': ['Women Land Rights', 'Smallholder Tenancy'],
                 'status': Document.STATUS_PENDING,
                 'is_featured': False,
-                'views': 45,
+                'views': 0,
                 'downloads': 0,
                 'uploader': researcher_user,
                 'pages': 22,
@@ -188,7 +188,7 @@ class Command(BaseCommand):
                 'tags': ['Digital Titling', 'Mutation Reforms', 'GIS & Spatial Mapping'],
                 'status': Document.STATUS_PENDING,
                 'is_featured': False,
-                'views': 28,
+                'views': 0,
                 'downloads': 0,
                 'uploader': researcher_user,
                 'pages': 15,
@@ -215,6 +215,8 @@ class Command(BaseCommand):
             doc.file.save(f"research_{doc.id or 1}.pdf", ContentFile(pdf_bytes), save=False)
             doc.file_size = len(pdf_bytes)
             doc.file_pages = pages
+            doc.views = DocumentActivityLog.objects.filter(document=doc, action=DocumentActivityLog.ACTION_VIEW).count()
+            doc.downloads = DocumentActivityLog.objects.filter(document=doc, action=DocumentActivityLog.ACTION_DOWNLOAD).count()
             doc.save()
 
             for t_name in doc_tags:
