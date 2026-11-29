@@ -13,8 +13,6 @@ from .utils import (
 from django.contrib import messages
 from django.http import FileResponse, Http404, HttpResponseForbidden
 from django.utils import timezone
-from django.utils.decorators import method_decorator
-from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.core.paginator import Paginator
 
 from .models import Document, Category, Tag, DocumentActivityLog
@@ -163,7 +161,6 @@ class DocumentDownloadView(View):
             return redirect('repository:document_detail', slug=slug)
 
 
-@method_decorator(xframe_options_sameorigin, name='dispatch')
 class DocumentPreviewView(View):
     def get(self, request, slug):
         doc = get_object_or_404(Document, slug=slug)
@@ -174,14 +171,19 @@ class DocumentPreviewView(View):
             )
             if not is_authorized:
                 return HttpResponseForbidden("This document is pending approval.")
+
+        if not doc.file:
+            raise Http404("No document file attached.")
+
         try:
-            content_type = 'application/pdf' if doc.file_extension == 'pdf' else 'application/octet-stream'
-            response = FileResponse(doc.file.open('rb'), as_attachment=False, content_type=content_type)
             filename = doc.file.name.split('/')[-1]
-            response['Content-Disposition'] = f'inline; filename="{filename}"'
-            return response
+            if doc.file_extension == 'pdf':
+                response = FileResponse(doc.file.open('rb'), content_type='application/pdf')
+                response['Content-Disposition'] = f'inline; filename="{filename}"'
+                return response
+            return FileResponse(doc.file.open('rb'), as_attachment=True, filename=filename)
         except Exception:
-            raise Http404("Document file could not be accessed.")
+            raise Http404("File could not be accessed on the server.")
 
 
 class DocumentUploadView(LoginRequiredMixin, View):

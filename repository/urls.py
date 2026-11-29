@@ -24,7 +24,7 @@ urlpatterns = [
     path('<slug:slug>/', DocumentDetailView.as_view(), name='document_detail'),
     path('<slug:slug>/edit/', DocumentEditView.as_view(), name='document_edit'),
     path('<slug:slug>/delete/', DocumentDeleteView.as_view(), name='document_delete'),
-    path('<slug:slug>/download/', DocumentDownloadView.as_view(), name='document_download'),
     path('<slug:slug>/preview/', DocumentPreviewView.as_view(), name='document_preview'),
+    path('<slug:slug>/download/', DocumentDownloadView.as_view(), name='document_download'),
     path('<slug:slug>/review/', DocumentApprovalActionView.as_view(), name='document_review_action'),
 ]

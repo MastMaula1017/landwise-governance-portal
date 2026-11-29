@@ -135,7 +135,6 @@ class RepositoryWorkflowAndPermissionsTests(TestCase):
             DocumentActivityLog.objects.filter(document=self.approved_doc, action=DocumentActivityLog.ACTION_VIEW).count(),
             1,
         )
-
         preview_resp = self.client.get(reverse("repository:document_preview", kwargs={"slug": self.approved_doc.slug}))
         self.assertEqual(preview_resp.status_code, 200)
         self.assertEqual(preview_resp.headers.get("Content-Type"), "application/pdf")
