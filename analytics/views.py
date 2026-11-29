@@ -19,7 +19,9 @@ class AnalyticsDashboardView(TemplateView):
         approved_docs = Document.objects.filter(status=Document.STATUS_APPROVED)
         total_docs = approved_docs.count()
         total_views = approved_docs.aggregate(total=Sum('views'))['total'] or 0
-        total_downloads = approved_docs.aggregate(total=Sum('downloads'))['total'] or 0
+        total_downloads = DocumentActivityLog.objects.filter(
+            action=DocumentActivityLog.ACTION_DOWNLOAD
+        ).count()
         total_users = User.objects.count()
         active_regions = approved_docs.exclude(geography_region='').values('geography_region').distinct().count()
 

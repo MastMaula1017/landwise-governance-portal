@@ -8,7 +8,7 @@ from django.utils.decorators import method_decorator
 from .forms import UserRegistrationForm, UserLoginForm, UserProfileUpdateForm
 from .models import Profile
 from django.contrib.auth.models import User
-from repository.models import Document
+from repository.models import Document, DocumentActivityLog
 from collaboration.models import Comment
 
 
@@ -87,7 +87,10 @@ class DashboardView(TemplateView):
         my_docs = Document.objects.filter(uploaded_by=user).order_by('-created_at')
         my_approved = my_docs.filter(status=Document.STATUS_APPROVED).count()
         my_pending = my_docs.filter(status=Document.STATUS_PENDING).count()
-        total_downloads = sum(d.downloads for d in my_docs)
+        total_downloads = DocumentActivityLog.objects.filter(
+            document__uploaded_by=user,
+            action=DocumentActivityLog.ACTION_DOWNLOAD,
+        ).count()
 
         # Role-Aware Metrics & Feeds
         if profile and profile.is_platform_admin:
