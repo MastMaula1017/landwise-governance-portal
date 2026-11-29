@@ -18,6 +18,9 @@
     border-radius: 16px;
     z-index: 1;
   }
+  #cadastralMap .leaflet-tile-pane {
+    filter: saturate(0.55) contrast(0.95) brightness(1.03);
+  }
   .leaflet-popup-content-wrapper {
     border-radius: 12px;
     box-shadow: 0 10px 25px rgba(27, 58, 47, 0.2);
@@ -272,10 +275,9 @@ document.addEventListener('DOMContentLoaded', function() {
       scrollWheelZoom: false
     });
 
-    // Elegant muted CartoDB Positron tiles for high-end cartography
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
-      subdomains: 'abcd',
+    // Free, keyless OpenStreetMap tiles (styled softly via CSS filter)
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       maxZoom: 19
     }).addTo(map);
 
