@@ -158,12 +158,14 @@
           <div class="card border-0 rounded-4 shadow-sm p-4 mb-4" style="background-color: #FFF9E6; border: 1.5px solid var(--lw-antique-gold) !important;">
             <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
               <div class="d-flex align-items-center gap-2">
-                <span class="badge bg-warning text-dark py-2 px-3 fw-bold">Admin Review Queue</span>
+                <span class="badge bg-warning text-dark py-2 px-3 fw-bold">
+                  {% if user.profile.is_platform_admin %}Admin Review Queue{% else %}Official Review Queue{% endif %}
+                </span>
                 <span class="text-muted small">Submitted by: <strong>{{ document.uploaded_by.get_full_name|default:document.uploaded_by.username }}</strong></span>
               </div>
             </div>
             <p class="small text-muted mb-3">
-              As an accredited Platform Administrator, review this submission. You can approve it immediately for national open-access indexing, or request revisions with editorial comments.
+              Review this researcher submission. You can approve it immediately for national open-access indexing, or request revisions with editorial comments.
             </p>
             <form method="post" action="{% url 'repository:document_review_action' slug=document.slug %}" class="row g-2">
               {% csrf_token %}

@@ -17,6 +17,7 @@ from django.core.paginator import Paginator
 
 from .models import Document, Category, Tag, DocumentActivityLog
 from .forms import DocumentUploadForm, DocumentApprovalForm, CategoryForm
+from accounts.models import Profile
 from collaboration.models import Notification, Favourite
 from .utils import (
     extract_pdf_text_and_meta, 
@@ -106,8 +107,8 @@ class DocumentDetailView(DetailView):
             if not self.request.user.is_authenticated:
                 raise Http404("Document is currently under review.")
             is_uploader = obj.uploaded_by == self.request.user
-            is_admin = getattr(self.request.user, 'profile', None) and self.request.user.profile.is_platform_admin
-            if not (is_uploader or is_admin):
+            can_review = getattr(self.request.user, 'profile', None) and self.request.user.profile.can_approve_documents
+            if not (is_uploader or can_review):
                 raise Http404("Document is currently under review.")
         
         # Increment View Count atomically and record activity log
@@ -140,7 +141,7 @@ class DocumentDownloadView(View):
         if doc.status != Document.STATUS_APPROVED:
             is_authorized = request.user.is_authenticated and (
                 doc.uploaded_by == request.user or 
-                (hasattr(request.user, 'profile') and request.user.profile.is_platform_admin)
+                (hasattr(request.user, 'profile') and request.user.profile.can_approve_documents)
             )
             if not is_authorized:
                 return HttpResponseForbidden("This document is pending approval.")
@@ -167,7 +168,7 @@ class DocumentPreviewView(View):
         if doc.status != Document.STATUS_APPROVED:
             is_authorized = request.user.is_authenticated and (
                 doc.uploaded_by == request.user or
-                (hasattr(request.user, 'profile') and request.user.profile.is_platform_admin)
+                (hasattr(request.user, 'profile') and request.user.profile.can_approve_documents)
             )
             if not is_authorized:
                 return HttpResponseForbidden("This document is pending approval.")
@@ -261,7 +262,15 @@ class DocumentUploadView(LoginRequiredMixin, View):
             if doc.status == Document.STATUS_APPROVED:
                 messages.success(request, f"Research paper '{doc.title}' has been successfully published!")
             else:
-                messages.info(request, f"Research paper '{doc.title}' uploaded successfully and submitted for peer review.")
+                official_profiles = Profile.objects.filter(role=Profile.ROLE_OFFICIAL).select_related('user')
+                for official_profile in official_profiles:
+                    Notification.objects.create(
+                        recipient=official_profile.user,
+                        actor=request.user,
+                        verb=f"submitted '{doc.title[:55]}' for Government Official approval",
+                        target_url=doc.get_absolute_url(),
+                    )
+                messages.info(request, f"Research paper '{doc.title}' uploaded successfully and routed to Government Officials for approval.")
             
             return redirect('repository:document_detail', slug=doc.slug)
         else:

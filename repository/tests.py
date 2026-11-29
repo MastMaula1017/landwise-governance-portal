@@ -99,6 +99,10 @@ class RepositoryWorkflowAndPermissionsTests(TestCase):
         self.student.profile.role = Profile.ROLE_STUDENT
         self.student.profile.save()
 
+        self.official = User.objects.create_user(username="off", password="pw")
+        self.official.profile.role = Profile.ROLE_OFFICIAL
+        self.official.profile.save()
+
         self.category = Category.objects.create(name="Land Ownership", order=1)
         self.pending_doc = Document.objects.create(
             title="Pending Cadastral Paper",
@@ -184,3 +188,35 @@ class RepositoryWorkflowAndPermissionsTests(TestCase):
         )
         self.assertEqual(resp_cat.status_code, 302)
         self.assertTrue(Category.objects.filter(name="Urban Land Policy").exists())
+
+    def test_researcher_upload_notifies_official_who_can_approve_without_admin_interference(self):
+        from collaboration.models import Notification
+        self.client.force_login(self.researcher)
+        resp = self.client.post(reverse("repository:document_upload"), {
+            "title": "State Land Ceiling Reform",
+            "document_type": "research_paper",
+            "category": self.category.id,
+            "authors": "Dr. Verma",
+            "institution": "NILA",
+            "geography_region": "Odisha",
+            "abstract": "Land reform and tenancy study.",
+            "file": SimpleUploadedFile("reform.pdf", b"%PDF-1.4\n%%EOF"),
+        })
+        self.assertEqual(resp.status_code, 302)
+        uploaded = Document.objects.get(title="State Land Ceiling Reform")
+        self.assertEqual(uploaded.status, Document.STATUS_PENDING)
+        self.assertEqual(Notification.objects.filter(recipient=self.official).count(), 1)
+        self.assertEqual(Notification.objects.filter(recipient=self.admin).count(), 0)
+
+        # Official can open queue, preview pending doc, and approve it, but cannot access admin-only categories
+        self.client.force_login(self.official)
+        self.assertEqual(self.client.get(reverse("repository:admin_approvals")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("repository:admin_categories")).status_code, 302)
+        self.assertEqual(self.client.get(reverse("repository:document_preview", kwargs={"slug": uploaded.slug})).status_code, 200)
+        approve_resp = self.client.post(
+            reverse("repository:document_review_action", kwargs={"slug": uploaded.slug}),
+            {"action": "approve"},
+        )
+        self.assertEqual(approve_resp.status_code, 302)
+        uploaded.refresh_from_db()
+        self.assertEqual(uploaded.status, Document.STATUS_APPROVED)

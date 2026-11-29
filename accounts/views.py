@@ -8,6 +8,7 @@ from django.utils.decorators import method_decorator
 from .forms import UserRegistrationForm, UserLoginForm, UserProfileUpdateForm
 from .models import Profile
 from repository.models import Document
+from collaboration.models import Comment
 
 
 class RegisterView(View):
@@ -111,15 +112,43 @@ class DashboardView(TemplateView):
             context['table_documents'] = my_docs[:8]
 
         elif profile and profile.is_government_official:
+            approved_qs = Document.objects.filter(status=Document.STATUS_APPROVED)
+            pending_qs = Document.objects.filter(status=Document.STATUS_PENDING).order_by('-created_at')
+            regions_count = approved_qs.exclude(geography_region='').values('geography_region').distinct().count()
+            comments_count = Comment.objects.filter(is_active=True).count()
             context['role_title'] = "Government Official & Policy Advisory Hub"
             context['metrics'] = [
-                {'label': 'Priority Policy Briefs', 'value': '38', 'icon': 'bank', 'change': 'Ministry verified'},
-                {'label': 'State Cadastral Records', 'value': '28', 'icon': 'geo-alt', 'change': 'All states mapped'},
-                {'label': 'Legislative Review Drafts', 'value': '6', 'icon': 'file-earmark-text', 'change': 'Open for comments'},
-                {'label': 'Agency Collaboration Threads', 'value': '19', 'icon': 'people', 'change': 'Active discussions'},
+                {
+                    'label': 'Pending Official Review',
+                    'value': str(pending_count),
+                    'icon': 'hourglass-split',
+                    'change': 'Awaiting approval' if pending_count else 'All reviewed',
+                },
+                {
+                    'label': 'Approved Policy Papers',
+                    'value': str(approved_qs.count()),
+                    'icon': 'bank',
+                    'change': 'Published in repository',
+                },
+                {
+                    'label': 'Mapped Regions',
+                    'value': str(regions_count),
+                    'icon': 'geo-alt',
+                    'change': 'Active coverage',
+                },
+                {
+                    'label': 'Collaboration Threads',
+                    'value': str(comments_count),
+                    'icon': 'people',
+                    'change': 'Active discussions',
+                },
             ]
-            context['table_title'] = "State Policy Briefs & Agrarian Directives"
-            context['table_documents'] = Document.objects.filter(status=Document.STATUS_APPROVED).order_by('-created_at')[:8]
+            if pending_count > 0:
+                context['table_title'] = "Researcher Submissions Awaiting Official Approval"
+                context['table_documents'] = pending_qs[:8]
+            else:
+                context['table_title'] = "Approved State Policy Briefs & Research"
+                context['table_documents'] = approved_qs.order_by('-created_at')[:8]
 
         elif profile and profile.is_student:
             context['role_title'] = "Academic Research & Study Portal"

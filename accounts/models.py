@@ -59,7 +59,7 @@ class Profile(models.Model):
 
     @property
     def can_approve_documents(self):
-        return self.role == self.ROLE_ADMIN or self.user.is_superuser
+        return self.role in [self.ROLE_ADMIN, self.ROLE_OFFICIAL] or self.user.is_superuser
 
     @property
     def can_collaborate_and_comment(self):

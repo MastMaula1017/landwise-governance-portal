@@ -23,6 +23,9 @@ class AccountsRoleAndDashboardTests(TestCase):
         resp = self.client.get(reverse("accounts:dashboard"))
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "Government Official")
+        self.assertContains(resp, "Pending Official Review")
+        self.assertContains(resp, "Official Review Queue")
+        self.assertNotContains(resp, "Priority Policy Briefs")
 
         resp_profile = self.client.get(reverse("accounts:profile"))
         self.assertEqual(resp_profile.status_code, 200)

@@ -11,8 +11,8 @@
     <div class="card border-0 rounded-4 shadow-sm p-4 p-md-5 mb-4" style="background: linear-gradient(135deg, #1B3A2F 0%, #0F2920 100%); color: #FFFFFF;">
       <div class="row align-items-center g-3">
         <div class="col-lg-8">
-          <span class="badge badge-role-admin py-2 px-3 fw-bold text-uppercase mb-2" style="font-size: 0.75rem;">
-            Oversight Authority
+          <span class="badge {% if user.profile.is_platform_admin %}badge-role-admin{% else %}badge-role-official{% endif %} py-2 px-3 fw-bold text-uppercase mb-2" style="font-size: 0.75rem;">
+            {% if user.profile.is_platform_admin %}Oversight Authority{% else %}Government Official Review{% endif %}
           </span>
           <h1 class="font-serif fw-bold text-white mb-2">National Repository Review Queue</h1>
           <p class="text-white-50 mb-0 small" style="max-width: 650px;">
